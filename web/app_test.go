@@ -179,6 +179,38 @@ func TestOrgCardShowsLogoForNSGoOnly(t *testing.T) {
 	}, nsgotest.Size(1440, 900))
 	app2.WaitUntil(5*time.Second, func() bool { return app2.Exists("text:octo-org") })
 	if !app2.Exists("text:OO") || app2.Exists("label:NSGo") {
-		t.Error("other orgs should keep their initials tile")
+		t.Error("other orgs should keep their initials tile under the avatar")
+	}
+	if !app2.Exists("id:org-avatar-image") {
+		t.Error("other orgs should show their GitHub avatar")
+	}
+	// Once the avatar has loaded the initials go, so a transparent avatar does not show them through.
+	app2.Load("id:org-avatar-image", core.Size{Width: 116, Height: 116})
+	app2.WaitUntil(2*time.Second, func() bool { return !app2.Exists("text:OO") })
+	if !app2.Exists("id:org-avatar-image") {
+		t.Error("the avatar should stay after it loads")
+	}
+	if app.Exists("id:org-avatar-image") {
+		t.Error("nsgo-dev should show its bundled logo, not a fetched avatar")
+	}
+}
+
+func TestOrgAvatarURL(t *testing.T) {
+	for org, want := range map[string]string{
+		"everyapi-ai":           "https://github.com/everyapi-ai.png?size=116",
+		"yldm-tech":             "https://github.com/yldm-tech.png?size=116",
+		"Octo42":                "https://github.com/Octo42.png?size=116",
+		"":                      "",
+		"-lead":                 "",
+		"trail-":                "",
+		"a/b":                   "",
+		"x?y=1":                 "",
+		"../etc":                "",
+		"名前":                    "",
+		strings.Repeat("a", 40): "",
+	} {
+		if got := orgAvatarURL(org); got != want {
+			t.Errorf("orgAvatarURL(%q) = %q, want %q", org, got, want)
+		}
 	}
 }

@@ -16,3 +16,16 @@ func nsgoLogo(size core.Points) core.Node {
 	return core.Image{Source: core.ImageSource{Data: logoSVG, Size: core.Size{Width: size, Height: size}}, Label: "NSGo",
 		Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.Shrink(0)}}
 }
+
+// orgAvatarURL is the address of an org's GitHub avatar at twice the 58-point tile, or "" for a login GitHub would not accept, which keeps an arbitrary string out of the URL. Logins are letters, digits and hyphens, at most 39 characters, neither starting nor ending with a hyphen.
+func orgAvatarURL(org string) string {
+	if org == "" || len(org) > 39 || org[0] == '-' || org[len(org)-1] == '-' {
+		return ""
+	}
+	for _, r := range org {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-') {
+			return ""
+		}
+	}
+	return "https://github.com/" + org + ".png?size=116"
+}

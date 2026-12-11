@@ -114,6 +114,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/observatory", s.handleObservatory)
 	mux.HandleFunc("GET /robots.txt", s.handleRobots)
 	mux.HandleFunc("GET /sitemap.xml", s.handleSitemap)
+	mux.HandleFunc("GET /"+orgIconFile, s.handleOrgIcon)
 	mux.HandleFunc("GET /{path...}", s.handleWeb)
 	if !s.private {
 		return mux
@@ -535,6 +536,9 @@ func (s *Server) handleWeb(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, (&url.URL{Path: location}).EscapedPath(), http.StatusFound)
 			return
 		}
+		if s.brandedDocument(w, r, target) {
+			return
+		}
 		serveStatic(w, r, target)
 		return
 	}
@@ -551,6 +555,9 @@ func (s *Server) handleWeb(w http.ResponseWriter, r *http.Request) {
 	// index.html loads its assets by relative URL and the app has no path routes, so a nested path, including one segment with a trailing slash such as /foo/ or a directory such as /assets/, would resolve them under a directory that does not hold them; send it to the root instead. The raw path decides, because cleaning drops the trailing slash.
 	if strings.Contains(strings.TrimPrefix(r.URL.Path, "/"), "/") {
 		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	if s.brandedDocument(w, r, index) {
 		return
 	}
 	serveStatic(w, r, index)

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/ci-status/internal/model"
+	"github.com/yldm-tech/ci-status/internal/model"
 )
 
 // The web client needs to tell no decided runs from all failures, so the game carries how many runs its success rate rests on.

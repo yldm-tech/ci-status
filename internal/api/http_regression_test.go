@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/ci-status/internal/api"
-	"github.com/nsgo-dev/ci-status/internal/model"
+	"github.com/yldm-tech/ci-status/internal/api"
+	"github.com/yldm-tech/ci-status/internal/model"
 )
 
 func writeWebFile(t *testing.T, dir, name, body string) string {

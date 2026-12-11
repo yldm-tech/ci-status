@@ -28,8 +28,8 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.SyncProjectLimit != 6 || cfg.SyncMaxPages != 3 {
 		t.Errorf("limits = (%d, %d), want (6, 3)", cfg.SyncProjectLimit, cfg.SyncMaxPages)
 	}
-	if cfg.DemoOrg != "nsgo-dev" {
-		t.Errorf("DemoOrg = %q, want nsgo-dev", cfg.DemoOrg)
+	if cfg.DemoOrg != "yldm-tech" {
+		t.Errorf("DemoOrg = %q, want yldm-tech", cfg.DemoOrg)
 	}
 }
 

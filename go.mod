@@ -1,4 +1,4 @@
-module github.com/nsgo-dev/ci-status
+module github.com/yldm-tech/ci-status
 
 go 1.27
 

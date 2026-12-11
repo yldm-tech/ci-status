@@ -17,11 +17,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nsgo-dev/ci-status/internal/config"
-	"github.com/nsgo-dev/ci-status/internal/github"
-	"github.com/nsgo-dev/ci-status/internal/ingest"
-	"github.com/nsgo-dev/ci-status/internal/model"
-	"github.com/nsgo-dev/ci-status/internal/store"
+	"github.com/yldm-tech/ci-status/internal/config"
+	"github.com/yldm-tech/ci-status/internal/github"
+	"github.com/yldm-tech/ci-status/internal/ingest"
+	"github.com/yldm-tech/ci-status/internal/model"
+	"github.com/yldm-tech/ci-status/internal/store"
 )
 
 type projectList []string

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/ci-status/internal/metrics"
-	"github.com/nsgo-dev/ci-status/internal/model"
+	"github.com/yldm-tech/ci-status/internal/metrics"
+	"github.com/yldm-tech/ci-status/internal/model"
 )
 
 const (

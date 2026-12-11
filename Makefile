@@ -1,5 +1,5 @@
 GO ?= go
-DEMO_ORG ?= nsgo-dev
+DEMO_ORG ?= yldm-tech
 
 -include .env
 export

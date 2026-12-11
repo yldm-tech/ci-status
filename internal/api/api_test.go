@@ -17,8 +17,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/nsgo-dev/ci-status/internal/api"
-	"github.com/nsgo-dev/ci-status/internal/model"
+	"github.com/yldm-tech/ci-status/internal/api"
+	"github.com/yldm-tech/ci-status/internal/model"
 )
 
 type fakeStore struct {

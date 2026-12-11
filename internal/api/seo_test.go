@@ -2,8 +2,11 @@ package api_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/yldm-tech/ci-status/internal/api"
 )
 
 const canonicalIndex = `<!doctype html><html><head><title>ci-status</title><link rel="canonical" href="https://ci.example.com/"></head><body></body></html>`
@@ -72,5 +75,45 @@ func TestSitemapEscapesTheCanonicalURL(t *testing.T) {
 	_, body := doGet(t, server.URL+"/sitemap.xml", nil)
 	if !strings.Contains(body, "<loc>https://ci.example.com/?a=1&amp;b=2</loc>") {
 		t.Errorf("sitemap loc not XML-escaped:\n%s", body)
+	}
+}
+
+func TestPrivateInstanceIsNeitherIndexedNorCached(t *testing.T) {
+	dir := t.TempDir()
+	writeWebFile(t, dir, "index.html", canonicalIndex)
+	server := httptest.NewServer(api.New(&fakeStore{}, dir).WithPrivate(true).Handler())
+	defer server.Close()
+
+	resp, body := doGet(t, server.URL+"/robots.txt", nil)
+	if resp.StatusCode != http.StatusOK || body != "User-agent: *\nDisallow: /\n" {
+		t.Errorf("GET /robots.txt = %d:\n%s\nwant every path disallowed and no Sitemap line", resp.StatusCode, body)
+	}
+	if resp, _ := doGet(t, server.URL+"/sitemap.xml", nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("GET /sitemap.xml = %d, want 404", resp.StatusCode)
+	}
+	for _, path := range []string{"/", "/robots.txt", "/api/healthz", "/api/projects"} {
+		resp, _ := doGet(t, server.URL+path, nil)
+		if got := resp.Header.Get("X-Robots-Tag"); got != "noindex, nofollow" {
+			t.Errorf("GET %s X-Robots-Tag = %q, want noindex, nofollow", path, got)
+		}
+		wantCache := ""
+		if strings.HasPrefix(path, "/api/") {
+			wantCache = "private, no-store"
+		}
+		if got := resp.Header.Get("Cache-Control"); wantCache != "" && got != wantCache {
+			t.Errorf("GET %s Cache-Control = %q, want %q", path, got, wantCache)
+		}
+	}
+}
+
+func TestPublicInstanceSendsNoNoindex(t *testing.T) {
+	dir := t.TempDir()
+	writeWebFile(t, dir, "index.html", canonicalIndex)
+	server := newServer(&fakeStore{}, dir)
+	defer server.Close()
+	for _, path := range []string{"/", "/api/healthz"} {
+		if resp, _ := doGet(t, server.URL+path, nil); resp.Header.Get("X-Robots-Tag") != "" {
+			t.Errorf("GET %s X-Robots-Tag = %q, want none on a public instance", path, resp.Header.Get("X-Robots-Tag"))
+		}
 	}
 }

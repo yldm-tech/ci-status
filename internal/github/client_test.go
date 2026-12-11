@@ -199,7 +199,7 @@ func TestListOrgReposPaginates(t *testing.T) {
 	client := New("")
 	client.baseURL = server.URL
 
-	repos, err := client.ListOrgRepos(context.Background(), "org")
+	repos, err := client.ListOrgRepos(context.Background(), "org", false)
 	if err != nil {
 		t.Fatalf("ListOrgRepos error = %v", err)
 	}
@@ -208,6 +208,28 @@ func TestListOrgReposPaginates(t *testing.T) {
 	}
 	if pages.Load() != 2 {
 		t.Errorf("pages = %d, want 2", pages.Load())
+	}
+}
+
+func TestListOrgReposIncludesPrivateOnlyWhenAsked(t *testing.T) {
+	for _, tc := range []struct {
+		includePrivate bool
+		want           string
+	}{{false, "public"}, {true, "all"}} {
+		var got string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = r.URL.Query().Get("type")
+			json.NewEncoder(w).Encode([]Repo{})
+		}))
+		client := New("")
+		client.baseURL = server.URL
+		if _, err := client.ListOrgRepos(context.Background(), "org", tc.includePrivate); err != nil {
+			t.Fatalf("ListOrgRepos(%v) error = %v", tc.includePrivate, err)
+		}
+		server.Close()
+		if got != tc.want {
+			t.Errorf("ListOrgRepos(%v) asked for type %q, want %q", tc.includePrivate, got, tc.want)
+		}
 	}
 }
 

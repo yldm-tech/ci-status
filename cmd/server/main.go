@@ -44,6 +44,7 @@ func main() {
 		ProjectTimeout:  cfg.SyncTimeout,
 		ProjectsPerTick: cfg.SyncProjectLimit,
 		JobsPerProject:  cfg.JobsPerProject,
+		AllowPrivate:    cfg.AllowPrivateRepos,
 	})
 
 	webDir := os.Getenv("WEB_DIR")
@@ -56,7 +57,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           api.New(db, webDir).WithOrg(cfg.DemoOrg).WithSyncInterval(cfg.SyncInterval).Handler(),
+		Handler:           api.New(db, webDir).WithOrg(cfg.DemoOrg).WithSyncInterval(cfg.SyncInterval).WithPrivate(cfg.AllowPrivateRepos).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

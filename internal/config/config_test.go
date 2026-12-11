@@ -8,7 +8,7 @@ import (
 // clearEnv blanks every variable Load reads, so values exported from a developer's .env (the Makefile exports it into go test) cannot leak into the tests.
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"ADDR", "DATABASE_URL", "GITHUB_TOKEN", "DEMO_ORG", "SYNC_INTERVAL", "SYNC_PROJECT_LIMIT", "JOBS_PER_PROJECT", "SYNC_MAX_PAGES", "SYNC_TIMEOUT"} {
+	for _, key := range []string{"ADDR", "DATABASE_URL", "GITHUB_TOKEN", "DEMO_ORG", "SYNC_INTERVAL", "SYNC_PROJECT_LIMIT", "JOBS_PER_PROJECT", "SYNC_MAX_PAGES", "SYNC_TIMEOUT", "ALLOW_PRIVATE_REPOS"} {
 		t.Setenv(key, "")
 	}
 }
@@ -31,6 +31,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.DemoOrg != "yldm-tech" {
 		t.Errorf("DemoOrg = %q, want yldm-tech", cfg.DemoOrg)
 	}
+	if cfg.AllowPrivateRepos {
+		t.Error("AllowPrivateRepos = true by default, want private repositories kept out unless asked for")
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -41,6 +44,7 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("SYNC_MAX_PAGES", "10")
 	t.Setenv("SYNC_TIMEOUT", "5s")
 	t.Setenv("DEMO_ORG", "example-org")
+	t.Setenv("ALLOW_PRIVATE_REPOS", "true")
 
 	cfg, err := Load()
 	if err != nil {
@@ -55,6 +59,9 @@ func TestLoadOverrides(t *testing.T) {
 	if cfg.DemoOrg != "example-org" {
 		t.Errorf("DemoOrg = %q, want example-org", cfg.DemoOrg)
 	}
+	if !cfg.AllowPrivateRepos {
+		t.Error("AllowPrivateRepos = false, want true")
+	}
 }
 
 func TestLoadRejectsInvalidValues(t *testing.T) {
@@ -62,5 +69,10 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 	t.Setenv("SYNC_MAX_PAGES", "zero")
 	if _, err := Load(); err == nil {
 		t.Fatal("Load() error = nil, want parse error")
+	}
+	clearEnv(t)
+	t.Setenv("ALLOW_PRIVATE_REPOS", "yes please")
+	if _, err := Load(); err == nil {
+		t.Fatal("Load() error = nil, want a non-boolean ALLOW_PRIVATE_REPOS refused rather than read as off")
 	}
 }

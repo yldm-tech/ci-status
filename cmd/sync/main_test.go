@@ -28,7 +28,7 @@ type fakeGitHub struct {
 	info  map[string]github.RepoInfo
 }
 
-func (f *fakeGitHub) ListOrgRepos(context.Context, string) ([]github.Repo, error) {
+func (f *fakeGitHub) ListOrgRepos(context.Context, string, bool) ([]github.Repo, error) {
 	return f.repos, nil
 }
 

@@ -29,6 +29,8 @@ type Config struct {
 	JobsPerProject   int
 	SyncTimeout      time.Duration
 	DemoOrg          string
+	// AllowPrivateRepos stores and serves the org's private and internal repositories too. Everything stored is served by the page and the API without authentication, so it is only for an instance behind an access gate such as Cloudflare Access, with a token that can read those repositories.
+	AllowPrivateRepos bool
 }
 
 // Load reads settings from the environment and applies defaults.
@@ -57,6 +59,9 @@ func Load() (Config, error) {
 	if cfg.SyncTimeout, err = durationEnv("SYNC_TIMEOUT", defaultSyncTimeout); err != nil {
 		return Config{}, err
 	}
+	if cfg.AllowPrivateRepos, err = boolEnv("ALLOW_PRIVATE_REPOS"); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
 }
 
@@ -77,6 +82,19 @@ func intEnv(key string, fallback int) (int, error) {
 		return 0, fmt.Errorf("%s must be a positive integer, got %q", key, raw)
 	}
 	return n, nil
+}
+
+// boolEnv reads a flag that is off unless set. A value that is not a boolean is an error rather than off, so a typo cannot quietly change what the instance serves.
+func boolEnv(key string) (bool, error) {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return false, nil
+	}
+	v, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("%s must be a boolean, got %q", key, raw)
+	}
+	return v, nil
 }
 
 func durationEnv(key string, fallback time.Duration) (time.Duration, error) {

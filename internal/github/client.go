@@ -76,15 +76,19 @@ func IsRateLimited(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.RateLimited
 }
 
-// ListOrgRepos returns the public repositories of an org, up to ten pages.
-func (c *HTTPClient) ListOrgRepos(ctx context.Context, org string) ([]Repo, error) {
+// ListOrgRepos returns the public repositories of an org, or with includePrivate every repository the token can see, up to ten pages.
+func (c *HTTPClient) ListOrgRepos(ctx context.Context, org string, includePrivate bool) ([]Repo, error) {
 	path := "/orgs/" + url.PathEscape(org) + "/repos"
+	listType := "public"
+	if includePrivate {
+		listType = "all"
+	}
 	var repos []Repo
 	for page := 1; page <= maxOrgPages; page++ {
 		q := url.Values{
 			"per_page": {strconv.Itoa(perPage)},
 			"page":     {strconv.Itoa(page)},
-			"type":     {"public"},
+			"type":     {listType},
 		}
 		var batch []Repo
 		if _, err := c.doJSON(ctx, path, q, "", &batch); err != nil {

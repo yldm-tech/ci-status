@@ -87,8 +87,10 @@ type fakeGitHub struct {
 	// reposByID answers GetRepoByID; an id missing from it answers 404.
 	reposByID map[int64]github.RepoInfo
 
-	mu               sync.Mutex
-	repoCalls        int
+	mu        sync.Mutex
+	repoCalls int
+	// listedPrivate records includePrivate of every ListOrgRepos call.
+	listedPrivate    []bool
 	workflowCalls    int
 	runRequests      map[int64][]int
 	jobRequests      int
@@ -144,7 +146,10 @@ func (f *fakeGitHub) GetRun(_ context.Context, _, _ string, runID int64) (*githu
 	return &run, nil
 }
 
-func (f *fakeGitHub) ListOrgRepos(ctx context.Context, _ string) ([]github.Repo, error) {
+func (f *fakeGitHub) ListOrgRepos(ctx context.Context, _ string, includePrivate bool) ([]github.Repo, error) {
+	f.mu.Lock()
+	f.listedPrivate = append(f.listedPrivate, includePrivate)
+	f.mu.Unlock()
 	if f.hangRepo {
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -2567,6 +2572,95 @@ func TestSyncRemovesProjectThatWentPrivate(t *testing.T) {
 	if gh.workflowRequests != 0 {
 		t.Errorf("runs requests = %d, want none for a private repository", gh.workflowRequests)
 	}
+}
+
+// newPrivateService is newService for an instance with Options.AllowPrivate, which stores private repositories behind an access gate.
+func newPrivateService(t *testing.T, gh github.Client) (*ingest.Service, *memStore) {
+	t.Helper()
+	st := newMemStore()
+	svc := ingest.New(gh, st, ingest.Options{
+		MaxPages:        10,
+		ProjectTimeout:  time.Minute,
+		ProjectsPerTick: 6,
+		JobsPerSync:     20,
+		AllowPrivate:    true,
+		Now:             func() time.Time { return baseTime },
+		Logf:            quietLog,
+	})
+	return svc, st
+}
+
+func TestDiscoverOrgListsPublicReposOnlyByDefault(t *testing.T) {
+	gh := &fakeGitHub{repos: []github.Repo{{ID: 1, FullName: "nsgo-dev/nsgo"}}}
+	svc, _, _ := newService(t, gh)
+	if _, err := svc.DiscoverOrg(context.Background(), "nsgo-dev"); err != nil {
+		t.Fatalf("DiscoverOrg: %v", err)
+	}
+	if len(gh.listedPrivate) != 1 || gh.listedPrivate[0] {
+		t.Errorf("ListOrgRepos includePrivate = %v, want one listing of public repositories", gh.listedPrivate)
+	}
+}
+
+func TestAllowPrivateStoresSyncsAndKeepsPrivateRepos(t *testing.T) {
+	gh := &fakeGitHub{
+		repos: []github.Repo{
+			{ID: 1, FullName: "everyapi-ai/everyapi"},
+			{ID: 2, FullName: "everyapi-ai/web"},
+			{ID: 3, FullName: "everyapi-ai/gone"},
+		},
+		repoInfo:  github.RepoInfo{ID: 1, FullName: "everyapi-ai/everyapi", Private: true, Visibility: "private"},
+		workflows: []github.Workflow{testWorkflow},
+		pages:     map[int64][][]github.RunPayload{42: {pageRuns(1100, 100)}},
+	}
+	svc, st := newPrivateService(t, gh)
+	ctx := context.Background()
+	if _, err := svc.DiscoverOrg(ctx, "everyapi-ai"); err != nil {
+		t.Fatalf("DiscoverOrg: %v", err)
+	}
+	if len(gh.listedPrivate) != 1 || !gh.listedPrivate[0] {
+		t.Errorf("ListOrgRepos includePrivate = %v, want one listing that includes private repositories", gh.listedPrivate)
+	}
+
+	// A private repository is synced and its runs are stored, not refused.
+	project := st.projectByName(t, "everyapi-ai/everyapi")
+	result, err := svc.SyncProject(ctx, project, 3)
+	if err != nil {
+		t.Fatalf("SyncProject: %v", err)
+	}
+	if result.Status == "removed" || result.Status == "failed" {
+		t.Fatalf("status = %q (%s), want a private repository synced", result.Status, result.Error)
+	}
+	if result.RunsInserted == 0 {
+		t.Error("no runs of the private repository were stored")
+	}
+
+	// web drops out of the listing while GitHub still answers it as private: it stays. gone was deleted: it is removed as before.
+	gh.repos = gh.repos[:1]
+	gh.reposByName = map[string]github.RepoInfo{
+		"everyapi-ai/web": {ID: 2, FullName: "everyapi-ai/web", Private: true, Visibility: "private"},
+	}
+	gh.repoErrs = map[string]error{"everyapi-ai/gone": &github.APIError{Status: 404, Message: "Not Found"}}
+	if _, err := svc.DiscoverOrg(ctx, "everyapi-ai"); err != nil {
+		t.Fatalf("second DiscoverOrg: %v", err)
+	}
+	st.projectByName(t, "everyapi-ai/everyapi")
+	st.projectByName(t, "everyapi-ai/web")
+	if _, ok := st.byName["everyapi-ai/gone"]; ok {
+		t.Error("the deleted repository is still stored")
+	}
+}
+
+func TestAllowPrivateResolvesPrivateRepos(t *testing.T) {
+	gh := &fakeGitHub{repoInfo: github.RepoInfo{ID: 9, FullName: "everyapi-ai/secret", Private: true, Visibility: "private"}}
+	svc, st := newPrivateService(t, gh)
+	project, err := svc.ResolveProject(context.Background(), "everyapi-ai/secret")
+	if err != nil {
+		t.Fatalf("ResolveProject: %v", err)
+	}
+	if project.FullName != "everyapi-ai/secret" {
+		t.Errorf("FullName = %q, want everyapi-ai/secret", project.FullName)
+	}
+	st.projectByName(t, "everyapi-ai/secret")
 }
 
 func TestSyncErrorsDoNotPublishInternalDetails(t *testing.T) {

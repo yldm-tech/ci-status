@@ -74,6 +74,8 @@ type gameUI struct {
 	seeded     bool
 	// midTop is where the wide HUD's middle row starts, below the top bar, as last laid out; 0 before the first layout.
 	midTop *core.Signal[float32]
+	// avatarLoaded is the org avatar URL that has finished loading, so the org card drops its initials tile only under a picture that is really there.
+	avatarLoaded *core.Signal[string]
 	// fetching is true while a snapshot request is in flight.
 	fetching *core.Signal[bool]
 	// reload asks for a snapshot now, in place of the scheduled one; it does nothing while a request is in flight.
@@ -159,23 +161,24 @@ func GameRoot(cx *core.Scope, source Source) core.Node {
 func newGameUI(cx *core.Scope) *gameUI {
 	saved := storedPanels()
 	return &gameUI{
-		cx:         cx,
-		state:      core.NewSignal(cx, viewState{}),
-		selected:   core.NewSignal(cx, ""),
-		left:       core.NewSignal(cx, saved.Left),
-		right:      core.NewSignal(cx, saved.Right),
-		bottom:     core.NewSignal(cx, saved.Bottom),
-		hud:        core.NewSignal(cx, saved.HUD),
-		boss:       core.NewSignal(cx, saved.Boss),
-		anim:       core.NewSignal(cx, 0),
-		rotation:   core.NewSignal(cx, float32(0)),
-		clock:      core.NewSignal(cx, 0),
-		toastRev:   core.NewSignal(cx, 0),
-		midTop:     core.NewSignal(cx, float32(0)),
-		fetching:   core.NewSignal(cx, false),
-		scene:      &cityScene{},
-		seenEvents: map[string]int{},
-		doneQuests: map[string]string{},
+		cx:           cx,
+		state:        core.NewSignal(cx, viewState{}),
+		selected:     core.NewSignal(cx, ""),
+		left:         core.NewSignal(cx, saved.Left),
+		right:        core.NewSignal(cx, saved.Right),
+		bottom:       core.NewSignal(cx, saved.Bottom),
+		hud:          core.NewSignal(cx, saved.HUD),
+		boss:         core.NewSignal(cx, saved.Boss),
+		anim:         core.NewSignal(cx, 0),
+		rotation:     core.NewSignal(cx, float32(0)),
+		clock:        core.NewSignal(cx, 0),
+		toastRev:     core.NewSignal(cx, 0),
+		midTop:       core.NewSignal(cx, float32(0)),
+		fetching:     core.NewSignal(cx, false),
+		avatarLoaded: core.NewSignal(cx, ""),
+		scene:        &cityScene{},
+		seenEvents:   map[string]int{},
+		doneQuests:   map[string]string{},
 	}
 }
 
@@ -610,8 +613,9 @@ func orgCard(ui *gameUI, game Game) core.Node {
 		game.Level = 1
 	}
 	xpPct, xpText := orgProgress(game.XP, game.Level)
-	// The nsgo-dev org shows its logo, which is also its GitHub avatar; any other org keeps its initials tile.
+	// The nsgo-dev org shows its bundled logo, which is also its GitHub avatar. Any other org shows its GitHub avatar over the initials tile. Once the picture has loaded the tile under it turns plain, because an avatar with a transparent background (everyapi-ai's) would otherwise show the initials and the green gradient through it; if it never loads (offline, blocked, an org without an avatar) the initials tile stays.
 	var mark core.Node = core.Text{Content: initials, Style: core.Style{Color: gInk, FontSize: 22, FontWeight: core.FontWeight(800), FontFamily: gGame, LineHeight: 26}}
+	var picture core.Node
 	tile := core.Style{Width: core.Pt(58), Height: core.Pt(58), CornerRadius: 16,
 		Gradients:  []core.Gradient{core.LinearGradient(160, gGreenD, gGreenDD)},
 		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Position: core.Relative,
@@ -619,10 +623,28 @@ func orgCard(ui *gameUI, game Game) core.Node {
 	if strings.EqualFold(game.Org, "nsgo-dev") {
 		mark = nsgoLogo(58)
 		tile = core.Style{Width: core.Pt(58), Height: core.Pt(58), Position: core.Relative}
+	} else if src := orgAvatarURL(game.Org); src != "" {
+		if ui.avatarLoaded.Get() == src {
+			mark = nil
+			tile = core.Style{Width: core.Pt(58), Height: core.Pt(58), CornerRadius: 16, Background: gBg, Position: core.Relative,
+				Shadows: []core.BoxShadow{{Inset: true, Spread: 1, Color: core.RGBA(0xF0F6FC, 0.15)}}}
+		}
+		// Its own clipping view, so the rounded corners do not also clip the level badge that hangs off the tile.
+		picture = core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Width: core.Pt(58), Height: core.Pt(58), CornerRadius: 16, Overflow: core.Hidden},
+			Children: []core.Node{core.Image{TestID: "org-avatar-image", ElementsHidden: true,
+				Source: core.ImageSource{URI: src, Size: core.Size{Width: 58, Height: 58}},
+				Style:  core.Style{Width: core.Pt(58), Height: core.Pt(58)},
+				// Compared first: setting the same value again would rebuild the card, remount the picture and load it once more.
+				OnLoad: func(core.Size) {
+					if ui.avatarLoaded.Get() != src {
+						ui.avatarLoaded.Set(src)
+					}
+				}}}}
 	}
 	avatar := core.View{TestID: "org-avatar", Style: tile,
 		Children: []core.Node{
 			mark,
+			picture,
 			core.View{Style: core.Style{Position: core.Absolute, Right: core.Pt(-6), Bottom: core.Pt(-6),
 				MinWidth: core.Pt(22), Height: core.Pt(22), Padding: core.Symmetric(0, 5), CornerRadius: 999,
 				Background: gYellow, BorderWidth: 2, BorderColor: gBg, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},

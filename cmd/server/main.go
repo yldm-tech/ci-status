@@ -11,11 +11,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nsgo-dev/ci-status/internal/api"
-	"github.com/nsgo-dev/ci-status/internal/config"
-	"github.com/nsgo-dev/ci-status/internal/github"
-	"github.com/nsgo-dev/ci-status/internal/ingest"
-	"github.com/nsgo-dev/ci-status/internal/store"
+	"github.com/yldm-tech/ci-status/internal/api"
+	"github.com/yldm-tech/ci-status/internal/config"
+	"github.com/yldm-tech/ci-status/internal/github"
+	"github.com/yldm-tech/ci-status/internal/ingest"
+	"github.com/yldm-tech/ci-status/internal/store"
 )
 
 func main() {

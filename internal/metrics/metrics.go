@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/nsgo-dev/ci-status/internal/model"
+	"github.com/yldm-tech/ci-status/internal/model"
 )
 
 // WindowStats is the aggregate of a set of runs.

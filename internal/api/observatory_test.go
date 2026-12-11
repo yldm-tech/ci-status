@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/ci-status/internal/model"
+	"github.com/yldm-tech/ci-status/internal/model"
 )
 
 var obsTestNow = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)

@@ -16,10 +16,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/nsgo-dev/ci-status/internal/github"
-	"github.com/nsgo-dev/ci-status/internal/ingest"
-	"github.com/nsgo-dev/ci-status/internal/model"
-	"github.com/nsgo-dev/ci-status/internal/store"
+	"github.com/yldm-tech/ci-status/internal/github"
+	"github.com/yldm-tech/ci-status/internal/ingest"
+	"github.com/yldm-tech/ci-status/internal/model"
+	"github.com/yldm-tech/ci-status/internal/store"
 )
 
 // fakeGitHub answers discovery and repository lookups; every other call fails, so a sync started by a test ends quickly.

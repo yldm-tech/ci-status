@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/nsgo-dev/ci-status/internal/model"
+	"github.com/yldm-tech/ci-status/internal/model"
 )
 
 // testStore opens a fresh database on the server named by CI_STATUS_TEST_DATABASE_URL (a postgres:// URL) and migrates it; the test is skipped when the variable is unset.

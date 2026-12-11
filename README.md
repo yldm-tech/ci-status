@@ -172,7 +172,7 @@ make web-test
 | `SYNC_MAX_PAGES` | `3` | page budget per project per sync |
 | `SYNC_TIMEOUT` | `60s` | time budget per project sync |
 | `JOBS_PER_PROJECT` | `6` | job sample budget per workflow per sync |
-| `DEMO_ORG` | `nsgo-dev` | org discovered by the scheduler and `make sync-demo`, and shown by the observatory |
+| `DEMO_ORG` | `yldm-tech` | org discovered by the scheduler and `make sync-demo`, and shown by the observatory |
 | `WEB_DIR` | `web/dist/site` | built NSGo app directory |
 
 Step-level timings inside a job and every run's jobs are intentionally out of
@@ -185,7 +185,7 @@ database, logs, or the page. PostgreSQL binds to `127.0.0.1` only.
 
 `docker build .` produces one image that serves the API and the built web app from the same origin, so the frontend needs no API address or CORS. The server runs migrations at startup; the image also carries the sync command as `ci-status-sync`. It runs as UID 10001 and works with a read-only root filesystem.
 
-Every push to `master` that passes the tests publishes `ghcr.io/nsgo-dev/ci-status:0.1.<run number>` (see `.github/workflows/release.yml`). The public instance at `https://ci.nsgo.dev` runs on the yldm k3s cluster, which picks up the newest tag on its own.
+Every push to `master` that passes the tests publishes `ghcr.io/yldm-tech/ci-status:0.1.<run number>` (see `.github/workflows/release.yml`). The public instance at `https://ci.nsgo.dev` runs on the yldm k3s cluster, which picks up the newest tag on its own.
 
 ## Contributing
 

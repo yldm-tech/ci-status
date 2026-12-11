@@ -9,7 +9,7 @@ commit on `main` is the supported version.
 
 Report it privately through GitHub's advisory form:
 
-https://github.com/nsgo-dev/ci-status/security/advisories/new
+https://github.com/yldm-tech/ci-status/security/advisories/new
 
 Do not open a public issue. Include what is affected, how to reproduce it,
 the impact, and the commit or version you tested. Do not include GitHub

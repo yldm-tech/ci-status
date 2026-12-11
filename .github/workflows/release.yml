@@ -1,6 +1,6 @@
 name: Release
 
-# Every push to master that passes the tests publishes ghcr.io/nsgo-dev/ci-status:0.1.<run number>. The k3s deployment in yldm-platform picks up the highest semver tag through argocd-image-updater, so the tag must stay strictly MAJOR.MINOR.PATCH.
+# Every push to master that passes the tests publishes ghcr.io/yldm-tech/ci-status:0.1.<run number>. The k3s deployment in yldm-platform picks up the highest semver tag through argocd-image-updater, so the tag must stay strictly MAJOR.MINOR.PATCH.
 on:
   push:
     branches: [master]

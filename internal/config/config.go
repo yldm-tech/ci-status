@@ -15,7 +15,7 @@ const (
 	defaultSyncMaxPages     = 3
 	defaultJobsPerProject   = 6
 	defaultSyncTimeout      = 60 * time.Second
-	defaultDemoOrg          = "nsgo-dev"
+	defaultDemoOrg          = "yldm-tech"
 )
 
 // Config holds settings shared by the server and the sync command.

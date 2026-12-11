@@ -121,8 +121,10 @@ type Options struct {
 	JobsPerProject    int
 	JobTrendDays      int
 	WorkflowRefresh   time.Duration
-	Now               func() time.Time
-	Logf              func(format string, args ...any)
+	// AllowPrivate stores and syncs the org's private and internal repositories too, for an instance behind an access gate; see config.Config.AllowPrivateRepos. Off, a repository that is not public is never stored and one that stops being public is removed.
+	AllowPrivate bool
+	Now          func() time.Time
+	Logf         func(format string, args ...any)
 }
 
 // Service coordinates discovery and workflow ingestion.
@@ -233,7 +235,7 @@ func (s *Service) DiscoverOrg(ctx context.Context, login string) (int, error) {
 		}
 	}()
 
-	repos, err := s.gh.ListOrgRepos(ctx, login)
+	repos, err := s.gh.ListOrgRepos(ctx, login, s.opt.AllowPrivate)
 	if err != nil {
 		// The pages read before the failure are not reported; at least the failed request was sent.
 		result.Requests = 1
@@ -313,7 +315,7 @@ func (s *Service) removeUnlisted(ctx context.Context, orgID int64, repos []githu
 			s.opt.Logf("check visibility of %s: %v", project.FullName, err)
 			continue
 		}
-		if err == nil && info.Public() {
+		if err == nil && s.visible(info) {
 			same, err := s.followRename(ctx, &project, info)
 			if err != nil {
 				return err
@@ -340,6 +342,11 @@ func movedAside(fullName string) bool {
 }
 
 // lookupRepo asks GitHub for a stored project's repository: by name, or by repository id for a project moved aside, so that one is renamed to its current name rather than deleted for the name GitHub cannot answer.
+// visible reports whether a repository GitHub answered for may be stored and served: a public one always, a private or internal one only with Options.AllowPrivate.
+func (s *Service) visible(info *github.RepoInfo) bool {
+	return s.opt.AllowPrivate || info.Public()
+}
+
 func (s *Service) lookupRepo(ctx context.Context, project model.Project) (*github.RepoInfo, error) {
 	if movedAside(project.FullName) && project.GitHubID != 0 {
 		return s.gh.GetRepoByID(ctx, project.GitHubID)
@@ -414,8 +421,8 @@ func (s *Service) ResolveProject(ctx context.Context, fullName string) (model.Pr
 		s.noteErr(nil, err)
 		return model.Project{}, fmt.Errorf("look up %s: %w", fullName, err)
 	}
-	if !info.Public() {
-		// Everything stored is served to anyone, so a private repository is never stored.
+	if !s.visible(info) {
+		// Everything stored is served to anyone, so a private repository is never stored unless the instance is behind an access gate.
 		return model.Project{}, fmt.Errorf("%s: %w", fullName, errNotPublic)
 	}
 	canonical := info.FullName
@@ -823,7 +830,7 @@ func (s *Service) refreshWorkflows(ctx context.Context, project *model.Project) 
 
 	repoInfo, err := s.lookupRepo(ctx, *project)
 	result.Requests++
-	if isRepoUnavailable(err) || err == nil && !repoInfo.Public() {
+	if isRepoUnavailable(err) || err == nil && !s.visible(repoInfo) {
 		result.Status = "failed"
 		result.Error = errNotPublic.Error()
 		return errNotPublic

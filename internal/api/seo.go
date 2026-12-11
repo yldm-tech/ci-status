@@ -37,8 +37,12 @@ func (s *Server) canonicalURL() *url.URL {
 
 func (s *Server) handleRobots(w http.ResponseWriter, r *http.Request) {
 	var b strings.Builder
-	b.WriteString("User-agent: *\nAllow: /\nDisallow: /api/\n")
-	if page := s.canonicalURL(); page != nil {
+	if s.private {
+		b.WriteString("User-agent: *\nDisallow: /\n")
+	} else {
+		b.WriteString("User-agent: *\nAllow: /\nDisallow: /api/\n")
+	}
+	if page := s.canonicalURL(); page != nil && !s.private {
 		b.WriteString("\nSitemap: " + page.ResolveReference(&url.URL{Path: "sitemap.xml"}).String() + "\n")
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -61,7 +65,7 @@ type sitemapURL struct {
 
 func (s *Server) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	page := s.canonicalURL()
-	if page == nil {
+	if page == nil || s.private {
 		http.NotFound(w, r)
 		return
 	}

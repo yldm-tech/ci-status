@@ -112,7 +112,8 @@ func (p *JobsPage) RawJSON() ([]byte, error) {
 
 // Client is the subset of the GitHub API used by ingestion.
 type Client interface {
-	ListOrgRepos(ctx context.Context, org string) ([]Repo, error)
+	// ListOrgRepos lists the org's public repositories, or with includePrivate every repository the token can see, private and internal ones included.
+	ListOrgRepos(ctx context.Context, org string, includePrivate bool) ([]Repo, error)
 	GetRepo(ctx context.Context, owner, repo string) (*RepoInfo, error)
 	GetRepoByID(ctx context.Context, id int64) (*RepoInfo, error)
 	ListWorkflows(ctx context.Context, owner, repo string) ([]Workflow, error)

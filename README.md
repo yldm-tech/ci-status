@@ -173,6 +173,7 @@ make web-test
 | `SYNC_TIMEOUT` | `60s` | time budget per project sync |
 | `JOBS_PER_PROJECT` | `6` | job sample budget per workflow per sync |
 | `DEMO_ORG` | `yldm-tech` | org discovered by the scheduler and `make sync-demo`, and shown by the observatory |
+| `ALLOW_PRIVATE_REPOS` | `false` | store and serve the org's private and internal repositories too; see [Private repositories](#private-repositories) |
 | `WEB_DIR` | `web/dist/site` | built NSGo app directory |
 
 Step-level timings inside a job and every run's jobs are intentionally out of
@@ -180,6 +181,12 @@ scope; the sample gives recent parts and a trend without one request per run.
 
 The token is read from the environment only. It is never written to the
 database, logs, or the page. PostgreSQL binds to `127.0.0.1` only.
+
+## Private repositories
+
+By default only public repositories are stored, because everything stored is served by the page and the API without authentication. `ALLOW_PRIVATE_REPOS=true` lifts that for an instance whose CI runs in private repositories: discovery lists every repository the token can see, a private or internal repository is stored and synced instead of refused, and one that drops out of the listing is kept while GitHub still answers it. A repository GitHub answers 404, 451 or `403 Repository access blocked` for is still removed.
+
+The instance itself does not authenticate anyone, so turn this on only behind an access gate such as Cloudflare Access, and give it a token that can read those repositories (a fine-grained token owned by the org with Actions: read and Metadata: read). With it on, `robots.txt` disallows every path, there is no sitemap, every response carries `X-Robots-Tag: noindex, nofollow`, and API responses carry `Cache-Control: private, no-store`.
 
 ## Deployment
 

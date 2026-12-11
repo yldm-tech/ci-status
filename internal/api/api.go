@@ -69,6 +69,8 @@ type Server struct {
 	org    string
 	// syncInterval is the scheduler tick; zero means unknown, which keeps the plain maxSyncAge threshold.
 	syncInterval time.Duration
+	// private marks an instance that stores private repositories and sits behind an access gate: nothing it serves may be indexed or kept by a shared cache.
+	private bool
 }
 
 // New returns a server for the given store and web build directory.
@@ -79,6 +81,12 @@ func New(st Store, webDir string) *Server {
 // WithOrg sets the org the observatory and game report; without it the first stored project's org is used.
 func (s *Server) WithOrg(org string) *Server {
 	s.org = org
+	return s
+}
+
+// WithPrivate marks the instance as one that serves private repositories (config.Config.AllowPrivateRepos): robots.txt disallows everything, there is no sitemap, every response carries X-Robots-Tag: noindex, and API responses are not to be stored by any cache.
+func (s *Server) WithPrivate(private bool) *Server {
+	s.private = private
 	return s
 }
 
@@ -107,7 +115,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /robots.txt", s.handleRobots)
 	mux.HandleFunc("GET /sitemap.xml", s.handleSitemap)
 	mux.HandleFunc("GET /{path...}", s.handleWeb)
-	return mux
+	if !s.private {
+		return mux
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Cache-Control", "private, no-store")
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 type syncInfo struct {

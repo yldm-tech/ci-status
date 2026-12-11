@@ -134,6 +134,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, newClient
 		ProjectTimeout:  *timeout,
 		ProjectsPerTick: cfg.SyncProjectLimit,
 		JobsPerProject:  jobsPerProject,
+		AllowPrivate:    cfg.AllowPrivateRepos,
 		Logf:            logger.Printf,
 	})
 

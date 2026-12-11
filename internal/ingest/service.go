@@ -271,7 +271,14 @@ func (s *Service) DiscoverOrg(ctx context.Context, login string) (int, error) {
 		result.Error = publicError(err)
 		return 0, err
 	}
+	// A disabled repository is out of public sight even though the listing holds it, so it is treated as unlisted: never stored, and removed once GitHub confirms it if it was stored before it was blocked.
+	public := make([]github.Repo, 0, len(repos))
 	for _, repo := range repos {
+		if !repo.Disabled {
+			public = append(public, repo)
+		}
+	}
+	for _, repo := range public {
 		if _, err := s.st.UpsertProject(ctx, orgID, repo.ID, repo.FullName, repo.Archived); err != nil {
 			result.Status = "failed"
 			result.Error = publicError(err)
@@ -280,13 +287,13 @@ func (s *Service) DiscoverOrg(ctx context.Context, login string) (int, error) {
 	}
 	// A listing as long as the client reads may be cut short, so it cannot show which repositories left.
 	if len(repos) < github.MaxOrgRepos {
-		if err := s.removeUnlisted(ctx, orgID, repos, &result); err != nil {
+		if err := s.removeUnlisted(ctx, orgID, public, &result); err != nil {
 			result.Status = "failed"
 			result.Error = publicError(err)
 			return 0, err
 		}
 	}
-	return len(repos), nil
+	return len(public), nil
 }
 
 // removeUnlisted deletes, with all their runs, the stored projects of the org that its public listing no longer holds and that GitHub confirms are not public: a repository made private, deleted or moved out of sight must stop syncing and leave the public API. A repository GitHub still shows as public is kept, and one it cannot be asked about now is checked again next discovery.

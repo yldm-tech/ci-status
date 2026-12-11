@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"sort"
 	"strings"
 	"time"
@@ -25,19 +26,39 @@ type Store struct {
 	pool *pgxpool.Pool
 }
 
-// Open connects to PostgreSQL and verifies the connection.
+// openPingBudget is how long Open keeps retrying a dial the network refused. In Kubernetes a new pod's first packets can be dropped before the CNI has programmed its NetworkPolicy, and a database failover refuses connections for a few seconds; both pass well within this, which still fits the deployment's startup probe.
+const openPingBudget = 30 * time.Second
+
+// Open connects to PostgreSQL and verifies the connection, retrying a refused or unreachable dial for up to openPingBudget.
 func Open(ctx context.Context, dsn string) (*Store, error) {
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open pool: %w", err)
 	}
-	pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	if err := pool.Ping(pingCtx); err != nil {
+	if err := pingUntilReady(ctx, pool.Ping, time.Second, openPingBudget); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("ping: %w", err)
 	}
 	return &Store{pool: pool}, nil
+}
+
+// pingUntilReady calls ping until it succeeds, retrying every wait while the error is a network-level dial failure and budget has not run out. Any other error, such as a failed authentication or a missing database, is returned at once, since waiting cannot fix it. Each ping gets at most 10 seconds.
+func pingUntilReady(ctx context.Context, ping func(context.Context) error, wait, budget time.Duration) error {
+	deadline := time.Now().Add(budget)
+	for {
+		pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := ping(pingCtx)
+		cancel()
+		var opErr *net.OpError
+		if err == nil || !errors.As(err, &opErr) || time.Now().Add(wait).After(deadline) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("%w (last attempt: %v)", ctx.Err(), err)
+		case <-time.After(wait):
+		}
+	}
 }
 
 // Close releases the pool.

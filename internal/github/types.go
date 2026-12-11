@@ -8,10 +8,12 @@ import (
 
 // Repo is a public repository returned by the org listing.
 type Repo struct {
-	ID       int64      `json:"id"`
-	FullName string     `json:"full_name"`
-	Name     string     `json:"name"`
-	Archived bool       `json:"archived"`
+	ID       int64  `json:"id"`
+	FullName string `json:"full_name"`
+	Name     string `json:"name"`
+	Archived bool   `json:"archived"`
+	// Disabled marks a repository GitHub has blocked, for a DMCA takedown or a terms-of-service violation. The org listing still holds it, while every request for it answers 451 or 403.
+	Disabled bool       `json:"disabled"`
 	PushedAt *time.Time `json:"pushed_at"`
 }
 

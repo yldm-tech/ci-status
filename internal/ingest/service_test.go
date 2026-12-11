@@ -2534,6 +2534,53 @@ func TestDiscoverOrgRemovesReposThatAreNoLongerPublic(t *testing.T) {
 	}
 }
 
+func TestDiscoverOrgSkipsDisabledRepos(t *testing.T) {
+	// GitHub keeps a repository blocked by a DMCA takedown or disabled for a terms-of-service violation in the org listing, marked disabled, while every request for it answers 451 or 403. Storing it would add it as a new project on every discovery only for its first sync to remove it again.
+	gh := &fakeGitHub{repos: []github.Repo{
+		{ID: 1, FullName: "yldm-tech/app"},
+		{ID: 2, FullName: "yldm-tech/Java", Disabled: true},
+		{ID: 3, FullName: "yldm-tech/later"},
+	}}
+	svc, st, _ := newService(t, gh)
+	ctx := context.Background()
+	count, err := svc.DiscoverOrg(ctx, "yldm-tech")
+	if err != nil {
+		t.Fatalf("DiscoverOrg: %v", err)
+	}
+	if count != 2 {
+		t.Errorf("DiscoverOrg count = %d, want the 2 repositories that are not disabled", count)
+	}
+	if _, ok := st.byName["yldm-tech/Java"]; ok {
+		t.Error("the disabled repository was stored")
+	}
+	st.projectByName(t, "yldm-tech/app")
+	later := st.projectByName(t, "yldm-tech/later")
+	if _, err := st.UpsertRun(ctx, later.ID, []byte(`{"id":7}`), nil, model.Metric{RunID: 7, DisplayTitle: "blocked title", CreatedAt: baseTime}); err != nil {
+		t.Fatalf("UpsertRun: %v", err)
+	}
+
+	// later is blocked after it was stored: it is removed as soon as GitHub confirms it, and a later discovery does not bring it back.
+	gh.repos[2].Disabled = true
+	gh.repoErrs = map[string]error{
+		"yldm-tech/Java":  &github.APIError{Status: 451, Message: "Repository access blocked"},
+		"yldm-tech/later": &github.APIError{Status: 451, Message: "Repository access blocked"},
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := svc.DiscoverOrg(ctx, "yldm-tech"); err != nil {
+			t.Fatalf("DiscoverOrg %d: %v", i+2, err)
+		}
+		for _, name := range []string{"yldm-tech/Java", "yldm-tech/later"} {
+			if _, ok := st.byName[name]; ok {
+				t.Errorf("discovery %d: %s is stored", i+2, name)
+			}
+		}
+	}
+	if st.missingRuns(later.ID, 7, 7) != 1 {
+		t.Error("the run of the repository blocked after it was stored is still stored")
+	}
+	st.projectByName(t, "yldm-tech/app")
+}
+
 func TestResolveProjectRejectsPrivateRepos(t *testing.T) {
 	gh := &fakeGitHub{repoInfo: github.RepoInfo{ID: 9, FullName: "nsgo-dev/secret", Private: true, Visibility: "private"}}
 	svc, st, _ := newService(t, gh)
